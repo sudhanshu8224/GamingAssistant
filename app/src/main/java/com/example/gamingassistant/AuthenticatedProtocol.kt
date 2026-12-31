@@ -9,7 +9,7 @@ object AuthenticatedProtocol {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(secret.toByteArray(Charsets.UTF_8), "HmacSHA256"))
         return mac.doFinal(canonical.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     fun verify(secret: String, timestamp: Long, nonce: String, type: String, payload: String, signature: String): Boolean {
