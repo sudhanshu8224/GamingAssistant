@@ -24,6 +24,7 @@ class LocalGameBridgeService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         if (running.compareAndSet(false, true)) {
             worker = Thread({
                 try {
@@ -135,6 +136,7 @@ class LocalGameBridgeService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onDestroy() {
+        instance = null
         running.set(false)
         socket?.close()
         worker?.interrupt()
