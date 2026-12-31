@@ -45,3 +45,15 @@ bridge.CommandReceived += json => {
     // Reject everything else. Manual takeover must stop all AI actions.
 };
 ```
+
+
+## Example safe adapter
+
+See `Examples/BattleRoyaleAiAdapterExample.cs` for an allowlisted adapter
+pattern. It checks manual override, match state and per-action validation before
+calling game-owned controller methods. Your game must implement
+`IBattleRoyaleAiActions`; the example does not know your proprietary controller
+or automatically move/aim a player.
+
+For an engine-neutral contract and telemetry guidance, see
+`../protocol/PROTOCOL.md`.
