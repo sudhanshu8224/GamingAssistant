@@ -3,6 +3,7 @@ package com.example.gamingassistant
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ResolveInfo
+import android.net.Uri
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -43,6 +44,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun GamingAssistantApp(activity: ComponentActivity) {
     var gamePackage by remember { mutableStateOf("") }
+    var trainingVideoUri by remember { mutableStateOf<Uri?>(null) }
+    var trainingVideoName by remember { mutableStateOf("No training video selected") }
+    var trainingStatus by remember { mutableStateOf("Select a gameplay recording to prepare training data.") }
     var showGamePicker by remember { mutableStateOf(false) }
     var installedGames by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     var selectedGames by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
@@ -76,6 +80,15 @@ fun GamingAssistantApp(activity: ComponentActivity) {
             gameTelemetry = LocalGameBridgeService.latestGameState
             bridgeStatus = if (System.currentTimeMillis() - LocalGameBridgeService.lastPacketAt <= 3000L) "Authenticated game telemetry connected" else "Waiting for paired game SDK telemetry"
             delay(700)
+        }
+    }
+
+    val trainingVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { activity.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            trainingVideoUri = uri
+            trainingVideoName = uri.lastPathSegment?.substringAfterLast('/') ?: "Gameplay recording selected"
+            trainingStatus = "Video selected. Model training and action-label extraction are not connected yet."
         }
     }
 
@@ -217,6 +230,40 @@ fun GamingAssistantApp(activity: ComponentActivity) {
                         }
                         Text("Android shows its own screen-sharing consent dialog. Capture stops when you stop it or Android revokes permission.",
                             color = Color(0xFFFFD58A), fontSize = 11.sp, lineHeight = 16.sp)
+                    }
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("VIDEO-BASED AI TRAINING", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Upload a screen recording of your own gameplay. The future training pipeline will extract frames and pair them with visible touch indicators/action labels.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        OutlinedButton(
+                            onClick = { trainingVideoPicker.launch(arrayOf("video/*")) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)
+                        ) {
+                            Text("＋  SELECT GAMEPLAY VIDEO", fontWeight = FontWeight.Bold)
+                        }
+                        Text(trainingVideoName, color = Color.White, fontSize = 12.sp)
+                        Text(trainingStatus, color = Color(0xFFFFD58A), fontSize = 11.sp, lineHeight = 16.sp)
+                        Text("Training progress will only be shown after a real model-training and validation pipeline is connected. Uploading a video alone does not train the AI or enable headshots.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Button(
+                            onClick = { trainingStatus = "Video is selected and ready for the training pipeline. No model has been trained yet." },
+                            enabled = trainingVideoUri != null,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Purple)
+                        ) {
+                            Text("PREPARE TRAINING VIDEO", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("PRO HEADSHOT AI", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Planned capabilities: head/target detection, movement prediction, aim adjustment, recoil-aware control and fire timing.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        StatusLine("Head detection model", "NOT CONNECTED", Color(0xFFFFC66D))
+                        StatusLine("Aim and recoil controller", "NOT CONNECTED", Muted)
+                        StatusLine("Validated headshot policy", "NOT TRAINED", Muted)
+                        Text("These features require a trained vision model and a tested control adapter. No automatic aiming or firing is enabled by this screen.", color = Color(0xFFFFD58A), fontSize = 11.sp, lineHeight = 16.sp)
                     }
                 }
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
