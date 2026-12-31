@@ -25,6 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
 private val Night = Color(0xFF080D19)
@@ -47,6 +50,10 @@ fun GamingAssistantApp(activity: ComponentActivity) {
     var trainingVideoUri by remember { mutableStateOf<Uri?>(null) }
     var trainingVideoName by remember { mutableStateOf("No training video selected") }
     var trainingStatus by remember { mutableStateOf("Select a gameplay recording to prepare training data.") }
+    var trainingProgress by remember { mutableIntStateOf(0) }
+    var trainingBusy by remember { mutableStateOf(false) }
+    var trainingFrames by remember { mutableIntStateOf(0) }
+    val trainingScope = rememberCoroutineScope()
     var showGamePicker by remember { mutableStateOf(false) }
     var installedGames by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     var selectedGames by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
@@ -88,7 +95,7 @@ fun GamingAssistantApp(activity: ComponentActivity) {
             try { activity.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             trainingVideoUri = uri
             trainingVideoName = uri.lastPathSegment?.substringAfterLast('/') ?: "Gameplay recording selected"
-            trainingStatus = "Video selected. Model training and action-label extraction are not connected yet."
+            trainingStatus = "Video selected. Ready to extract sample frames."
         }
     }
 
@@ -245,14 +252,45 @@ fun GamingAssistantApp(activity: ComponentActivity) {
                         }
                         Text(trainingVideoName, color = Color.White, fontSize = 12.sp)
                         Text(trainingStatus, color = Color(0xFFFFD58A), fontSize = 11.sp, lineHeight = 16.sp)
-                        Text("Training progress will only be shown after a real model-training and validation pipeline is connected. Uploading a video alone does not train the AI or enable headshots.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                        LinearProgressIndicator(
+                            progress = { trainingProgress / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Cyan,
+                            trackColor = Color(0xFF293650)
+                        )
+                        Text("Dataset preparation: $trainingProgress% • Extracted frames: $trainingFrames", color = Muted, fontSize = 11.sp)
+                        Text("This step extracts frames locally. It does NOT train the gameplay policy or make AI Auto Play ready. Action labels and model training/validation are still required.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                         Button(
-                            onClick = { trainingStatus = "Video is selected and ready for the training pipeline. No model has been trained yet." },
-                            enabled = trainingVideoUri != null,
+                            onClick = {
+                                val uri = trainingVideoUri
+                                if (uri != null && !trainingBusy) {
+                                    trainingBusy = true
+                                    trainingProgress = 0
+                                    trainingFrames = 0
+                                    trainingStatus = "Extracting frames on this device…"
+                                    trainingScope.launch {
+                                        try {
+                                            val result = withContext(Dispatchers.IO) {
+                                                VideoTrainingProcessor.prepare(activity, uri) { progress ->
+                                                    trainingProgress = progress
+                                                }
+                                            }
+                                            trainingFrames = result.frameCount
+                                            trainingProgress = 100
+                                            trainingStatus = "Dataset prepared (" + result.frameCount + " frames). Model is NOT trained yet."
+                                        } catch (error: Exception) {
+                                            trainingStatus = "Video processing failed: " + (error.localizedMessage ?: "unknown error")
+                                        } finally {
+                                            trainingBusy = false
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = trainingVideoUri != null && !trainingBusy,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Purple)
                         ) {
-                            Text("PREPARE TRAINING VIDEO", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(if (trainingBusy) "PROCESSING VIDEO…" else "EXTRACT TRAINING FRAMES", color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
