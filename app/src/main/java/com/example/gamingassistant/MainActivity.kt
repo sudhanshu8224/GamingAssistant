@@ -20,10 +20,11 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-private val Night = Color(0xFF090D18)
-private val Panel = Color(0xFF151D30)
-private val Cyan = Color(0xFF39D7F2)
-private val Purple = Color(0xFF9575FF)
+private val Night = Color(0xFF080D19)
+private val Panel = Color(0xFF141E32)
+private val Cyan = Color(0xFF42DDF5)
+private val Purple = Color(0xFF9274FF)
+private val Muted = Color(0xFFAAB6CA)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,54 +51,126 @@ fun GamingAssistantApp() {
     }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Night, surface = Panel)) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Night, Color(0xFF111A31))))) {
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Night, Color(0xFF101B33), Color(0xFF090E1B)))
+            )
+        ) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("GAMING ASSISTANT", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text("Control your setup.", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-                Text("A safe timing and touch-layout companion", color = Color.LightGray, fontSize = 14.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("GAMING ASSISTANT 2.0", color = Cyan, fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                        Text("Your game companion", color = Color.White, fontSize = 27.sp,
+                            fontWeight = FontWeight.ExtraBold)
+                        Text("A control and AI testing workspace", color = Muted, fontSize = 13.sp)
+                    }
+                    Surface(color = Color(0xFF17394A), shape = RoundedCornerShape(14.dp)) {
+                        Text("BETA", color = Cyan, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
 
-                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel),
+                    shape = RoundedCornerShape(22.dp)) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("ASSISTANT STATUS", color = Color.White, fontWeight = FontWeight.Bold)
+                        StatusLine("App", "READY", Cyan)
+                        StatusLine("Game connection", "NOT CONNECTED", Color(0xFFFFC66D))
+                        StatusLine("Screen analysis", "NOT CONFIGURED", Muted)
+                        StatusLine("Touch control", "NOT ENABLED", Muted)
+                        HorizontalDivider(color = Color(0xFF293650))
+                        Text("Full Auto mode is selected for the project. Live game control will be added after the game-specific test connection and Android permissions are configured.",
+                            color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    }
+                }
+
+                Card(colors = CardDefaults.cardColors(containerColor = Panel),
+                    shape = RoundedCornerShape(22.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("FULL AUTO WORKSPACE", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Development stages", color = Muted, fontSize = 12.sp)
+                        StageRow("01", "Dashboard and timing lab", true)
+                        StageRow("02", "Screen capture permission", false)
+                        StageRow("03", "Connect your own game", false)
+                        StageRow("04", "AI vision and decision engine", false)
+                        StageRow("05", "Authorized test controls", false)
+                    }
+                }
+
+                Card(colors = CardDefaults.cardColors(containerColor = Panel),
+                    shape = RoundedCornerShape(22.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("TIMING LAB", color = Color.White, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
-                            Text(if (running) "RUNNING" else "STOPPED", color = if (running) Cyan else Color.Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(if (running) "RUNNING" else "STOPPED",
+                                color = if (running) Cyan else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
-                        Text("Base interval: ${baseDelay.toInt()} ms", color = Color.White)
+                        Text("Base interval: ${baseDelay.toInt()} ms", color = Color.White, fontSize = 13.sp)
                         Slider(value = baseDelay, onValueChange = { baseDelay = it }, valueRange = 200f..2000f)
-                        Text("Random variation: ±${randomRange.toInt()} ms", color = Color.White)
+                        Text("Random variation: ±${randomRange.toInt()} ms", color = Color.White, fontSize = 13.sp)
                         Slider(value = randomRange, onValueChange = { randomRange = it }, valueRange = 0f..400f)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column {
-                                Text("Demo cycles", color = Color.LightGray, fontSize = 12.sp)
-                                Text(ticks.toString(), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                Text("Demo cycles", color = Muted, fontSize = 11.sp)
+                                Text(ticks.toString(), color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.weight(1f))
-                            Button(onClick = { running = !running }, colors = ButtonDefaults.buttonColors(containerColor = if (running) Color(0xFFB54747) else Purple)) {
+                            Button(onClick = { running = !running },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (running) Color(0xFFB54747) else Purple
+                                )) {
                                 Text(if (running) "STOP" else "START", color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
-                        Text("Last demo interval: ${if (lastDelay == 0) "—" else "$lastDelay ms"}", color = Color.Gray, fontSize = 12.sp)
-                        Text("This timer demonstrates timing inside this app only; it does not send touches to other games.", color = Color(0xFFFFD58A), fontSize = 12.sp)
+                        Text("Last demo interval: ${if (lastDelay == 0) "—" else "$lastDelay ms"}",
+                            color = Muted, fontSize = 11.sp)
+                        Text("This lab runs inside Gaming Assistant only. It does not send inputs to a game.",
+                            color = Color(0xFFFFD58A), fontSize = 11.sp, lineHeight = 16.sp)
                     }
                 }
 
-                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("TOUCH LAYOUT PREVIEW", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Arrange a practice layout here. These are preview controls, not game inputs.", color = Color.LightGray, fontSize = 12.sp)
-                        Box(Modifier.fillMaxWidth().height(210.dp).background(Color(0xFF0B1222), RoundedCornerShape(16.dp)).padding(12.dp)) {
-                            Surface(Modifier.align(Alignment.BottomStart), color = Color(0xFF263B5D), shape = RoundedCornerShape(14.dp)) { Text("MOVE", Modifier.padding(horizontal = 18.dp, vertical = 12.dp), color = Color.White, fontWeight = FontWeight.Bold) }
-                            Surface(Modifier.align(Alignment.CenterEnd), color = Color(0xFF4B367F), shape = RoundedCornerShape(50)) { Text("ACTION", Modifier.padding(18.dp), color = Color.White, fontWeight = FontWeight.Bold) }
-                            Surface(Modifier.align(Alignment.TopEnd), color = Color(0xFF1B6676), shape = RoundedCornerShape(50)) { Text("JUMP", Modifier.padding(14.dp), color = Color.White, fontWeight = FontWeight.Bold) }
-                        }
+                Card(colors = CardDefaults.cardColors(containerColor = Panel),
+                    shape = RoundedCornerShape(22.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("NEXT REQUIRED STEP", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Connect your Battle Royale game", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("We need the exact game app name or its App Info screen to build the correct, authorized connection for your own game.",
+                            color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
-                Text("VERSION 1.0 • ANDROID", color = Color.Gray, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+
+                Text("GAMING ASSISTANT • ANDROID", color = Color.Gray, fontSize = 10.sp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
+    }
+}
+
+@Composable
+private fun StatusLine(label: String, value: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(value, color = color, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun StageRow(number: String, title: String, complete: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Surface(color = if (complete) Color(0xFF174657) else Color(0xFF263149),
+            shape = RoundedCornerShape(8.dp)) {
+            Text(number, color = if (complete) Cyan else Muted,
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp), fontSize = 10.sp,
+                fontWeight = FontWeight.Bold)
+        }
+        Text(title, color = if (complete) Color.White else Muted, fontSize = 12.sp,
+            modifier = Modifier.weight(1f))
+        Text(if (complete) "DONE" else "NEXT", color = if (complete) Cyan else Color.Gray,
+            fontSize = 9.sp, fontWeight = FontWeight.Bold)
     }
 }
