@@ -2,6 +2,7 @@ package com.example.gamingassistant
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ResolveInfo
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -41,6 +42,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun GamingAssistantApp(activity: ComponentActivity) {
     var gamePackage by remember { mutableStateOf("") }
+    var showGamePicker by remember { mutableStateOf(false) }
+    var installedGames by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    var selectedGames by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     var gameMessage by remember { mutableStateOf("Enter your own game's Android package name.") }
     var captureActive by remember { mutableStateOf(ScreenCaptureService.isCapturing) }
     var recognizedText by remember { mutableStateOf(ScreenCaptureService.latestRecognizedText) }
@@ -88,6 +92,42 @@ fun GamingAssistantApp(activity: ComponentActivity) {
         }
     }
 
+    if (showGamePicker) {
+        AlertDialog(
+            onDismissRequest = { showGamePicker = false },
+            title = { Text("Installed Games", color = Color.White) },
+            text = {
+                if (installedGames.isEmpty()) {
+                    Text("No launchable installed games were found.", color = Muted)
+                } else {
+                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                        installedGames.forEach { (pkg, label) ->
+                            TextButton(
+                                onClick = {
+                                    gamePackage = pkg
+                                    selectedGames = (selectedGames.filterNot { it.first == pkg } + (pkg to label))
+                                    gameMessage = "$label selected. Use OPEN MY GAME to launch it."
+                                    showGamePicker = false
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(label, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text(pkg, color = Muted, fontSize = 10.sp)
+                                }
+                            }
+                            HorizontalDivider(color = Color(0xFF293650))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showGamePicker = false }) { Text("CLOSE", color = Cyan) }
+            },
+            containerColor = Panel
+        )
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Night, surface = Panel)) {
         Box(Modifier.fillMaxSize().background(
             Brush.verticalGradient(listOf(Night, Color(0xFF101B33), Color(0xFF090E1B)))
@@ -112,16 +152,32 @@ fun GamingAssistantApp(activity: ComponentActivity) {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("GAME CONNECTION", color = Color.White, fontWeight = FontWeight.Bold)
-                        OutlinedTextField(
-                            value = gamePackage, onValueChange = { gamePackage = it.trim() },
-                            modifier = Modifier.fillMaxWidth(), label = { Text("Game package name") },
-                            placeholder = { Text("com.example.mygame") }, singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                                focusedBorderColor = Cyan, unfocusedBorderColor = Color(0xFF46536B),
-                                focusedLabelColor = Cyan, unfocusedLabelColor = Muted, cursorColor = Cyan
-                            )
-                        )
+                        Button(onClick = {
+                            val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                            installedGames = activity.packageManager.queryIntentActivities(launcherIntent, 0)
+                                .map { info ->
+                                    val appInfo = info.activityInfo.applicationInfo
+                                    appInfo.packageName to info.loadLabel(activity.packageManager).toString()
+                                }
+                                .filter { it.first != activity.packageName }
+                                .distinctBy { it.first }
+                                .sortedBy { it.second.lowercase() }
+                            showGamePicker = true
+                        }, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Purple)) {
+                            Text("＋  ADD GAME", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                        if (selectedGames.isNotEmpty()) {
+                            Text("ADDED GAMES", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            selectedGames.forEach { (pkg, label) ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(label, color = Color.White, modifier = Modifier.weight(1f))
+                                    Text("SELECTED", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                        Text(if (gamePackage.isBlank()) "No game selected" else "Selected package: $gamePackage",
+                            color = Muted, fontSize = 11.sp)
                         Button(onClick = {
                             val launch = activity.packageManager.getLaunchIntentForPackage(gamePackage)
                             if (gamePackage.isBlank()) gameMessage = "Enter your game's package name first."
