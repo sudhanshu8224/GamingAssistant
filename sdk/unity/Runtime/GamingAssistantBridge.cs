@@ -11,7 +11,7 @@ namespace GamingAssistant.SDK
     /// Add this component to a persistent GameObject in each Unity game.
     /// The Android companion receiver must be paired and running on the same device.
     /// </summary>
-    public sealed class GamingAssistantBridge : MonoBehaviour
+    public class GamingAssistantBridge : MonoBehaviour
     {
         [Header("Game identity")]
         [SerializeField] private string gameId = "my-battle-royale";
