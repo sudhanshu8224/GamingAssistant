@@ -1,8 +1,13 @@
 package com.example.gamingassistant
 
+import android.content.Context
+import android.content.Intent
+import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -29,12 +34,15 @@ private val Muted = Color(0xFFAAB6CA)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { GamingAssistantApp() }
+        setContent { GamingAssistantApp(this) }
     }
 }
 
 @Composable
-fun GamingAssistantApp() {
+fun GamingAssistantApp(activity: ComponentActivity) {
+    var gamePackage by remember { mutableStateOf("") }
+    var gameMessage by remember { mutableStateOf("Enter your own game's Android package name.") }
+    var captureActive by remember { mutableStateOf(ScreenCaptureService.isCapturing) }
     var baseDelay by remember { mutableFloatStateOf(500f) }
     var randomRange by remember { mutableFloatStateOf(100f) }
     var running by remember { mutableStateOf(false) }
@@ -49,13 +57,37 @@ fun GamingAssistantApp() {
             ticks++
         }
     }
+    LaunchedEffect(Unit) {
+        while (true) {
+            captureActive = ScreenCaptureService.isCapturing
+            delay(700)
+        }
+    }
+
+    val projectionManager = remember {
+        activity.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+    }
+    val captureLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && data != null) {
+            val serviceIntent = Intent(activity, ScreenCaptureService::class.java).apply {
+                action = ScreenCaptureService.ACTION_START
+                putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
+                putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
+            }
+            activity.startForegroundService(serviceIntent)
+            gameMessage = "Screen capture permission granted. Starting capture…"
+        } else {
+            gameMessage = "Screen capture permission was not granted."
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Night, surface = Panel)) {
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Night, Color(0xFF101B33), Color(0xFF090E1B)))
-            )
-        ) {
+        Box(Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Night, Color(0xFF101B33), Color(0xFF090E1B)))
+        )) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -66,49 +98,79 @@ fun GamingAssistantApp() {
                             fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                         Text("Your game companion", color = Color.White, fontSize = 27.sp,
                             fontWeight = FontWeight.ExtraBold)
-                        Text("A control and AI testing workspace", color = Muted, fontSize = 13.sp)
+                        Text("External screen capture and test workspace", color = Muted, fontSize = 13.sp)
                     }
                     Surface(color = Color(0xFF17394A), shape = RoundedCornerShape(14.dp)) {
                         Text("BETA", color = Cyan, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-
-                Card(colors = CardDefaults.cardColors(containerColor = Panel),
-                    shape = RoundedCornerShape(22.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("ASSISTANT STATUS", color = Color.White, fontWeight = FontWeight.Bold)
-                        StatusLine("App", "READY", Cyan)
-                        StatusLine("Game connection", "NOT CONNECTED", Color(0xFFFFC66D))
-                        StatusLine("Screen analysis", "NOT CONFIGURED", Muted)
-                        StatusLine("Touch control", "NOT ENABLED", Muted)
+                        Text("GAME CONNECTION", color = Color.White, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(
+                            value = gamePackage, onValueChange = { gamePackage = it.trim() },
+                            modifier = Modifier.fillMaxWidth(), label = { Text("Game package name") },
+                            placeholder = { Text("com.example.mygame") }, singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                                focusedBorderColor = Cyan, unfocusedBorderColor = Color(0xFF46536B),
+                                focusedLabelColor = Cyan, unfocusedLabelColor = Muted, cursorColor = Cyan
+                            )
+                        )
+                        Button(onClick = {
+                            val launch = activity.packageManager.getLaunchIntentForPackage(gamePackage)
+                            if (gamePackage.isBlank()) gameMessage = "Enter your game's package name first."
+                            else if (launch == null) gameMessage = "Game not found. Check the package name and install status."
+                            else { activity.startActivity(launch); gameMessage = "Game launch requested. Return here to start screen capture." }
+                        }, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Purple)) {
+                            Text("OPEN MY GAME", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                        Text(gameMessage, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                         HorizontalDivider(color = Color(0xFF293650))
-                        Text("Full Auto mode is selected for the project. Live game control will be added after the game-specific test connection and Android permissions are configured.",
+                        StatusLine("Screen capture", if (captureActive) "ACTIVE" else "OFF",
+                            if (captureActive) Cyan else Muted)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(onClick = { captureLauncher.launch(projectionManager.createScreenCaptureIntent()) },
+                                enabled = !captureActive, modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)) {
+                                Text("START CAPTURE", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
+                            OutlinedButton(onClick = {
+                                activity.startService(Intent(activity, ScreenCaptureService::class.java).apply {
+                                    action = ScreenCaptureService.ACTION_STOP
+                                })
+                                captureActive = false
+                                gameMessage = "Screen capture stopped."
+                            }, enabled = captureActive, modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                                Text("STOP CAPTURE", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
+                        }
+                        Text("Android shows its own screen-sharing consent dialog. Capture stops when you stop it or Android revokes permission.",
+                            color = Color(0xFFFFD58A), fontSize = 11.sp, lineHeight = 16.sp)
+                    }
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("AI DEVELOPMENT STATUS", color = Color.White, fontWeight = FontWeight.Bold)
+                        StatusLine("Screen capture service", if (captureActive) "RUNNING" else "READY",
+                            if (captureActive) Cyan else Muted)
+                        StatusLine("AI vision model", "NOT CONNECTED", Color(0xFFFFC66D))
+                        StatusLine("Game state API", "NOT PROVIDED", Color(0xFFFFC66D))
+                        StatusLine("Authorized game controls", "NOT CONFIGURED", Muted)
+                        Text("Screen capture is only the input layer. An AI model and a game-specific interface are still needed to understand or control gameplay.",
                             color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
-
-                Card(colors = CardDefaults.cardColors(containerColor = Panel),
-                    shape = RoundedCornerShape(22.dp)) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("FULL AUTO WORKSPACE", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Development stages", color = Muted, fontSize = 12.sp)
-                        StageRow("01", "Dashboard and timing lab", true)
-                        StageRow("02", "Screen capture permission", false)
-                        StageRow("03", "Connect your own game", false)
-                        StageRow("04", "AI vision and decision engine", false)
-                        StageRow("05", "Authorized test controls", false)
-                    }
-                }
-
-                Card(colors = CardDefaults.cardColors(containerColor = Panel),
-                    shape = RoundedCornerShape(22.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("TIMING LAB", color = Color.White, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
-                            Text(if (running) "RUNNING" else "STOPPED",
-                                color = if (running) Cyan else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(if (running) "RUNNING" else "STOPPED", color = if (running) Cyan else Muted,
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         Text("Base interval: ${baseDelay.toInt()} ms", color = Color.White, fontSize = 13.sp)
                         Slider(value = baseDelay, onValueChange = { baseDelay = it }, valueRange = 200f..2000f)
@@ -121,29 +183,13 @@ fun GamingAssistantApp() {
                             }
                             Spacer(Modifier.weight(1f))
                             Button(onClick = { running = !running },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (running) Color(0xFFB54747) else Purple
-                                )) {
+                                colors = ButtonDefaults.buttonColors(containerColor = if (running) Color(0xFFB54747) else Purple)) {
                                 Text(if (running) "STOP" else "START", color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
-                        Text("Last demo interval: ${if (lastDelay == 0) "—" else "$lastDelay ms"}",
-                            color = Muted, fontSize = 11.sp)
-                        Text("This lab runs inside Gaming Assistant only. It does not send inputs to a game.",
-                            color = Color(0xFFFFD58A), fontSize = 11.sp, lineHeight = 16.sp)
+                        Text("Last demo interval: ${if (lastDelay == 0) "—" else "$lastDelay ms"}", color = Muted, fontSize = 11.sp)
                     }
                 }
-
-                Card(colors = CardDefaults.cardColors(containerColor = Panel),
-                    shape = RoundedCornerShape(22.dp)) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("NEXT REQUIRED STEP", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Text("Connect your Battle Royale game", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("We need the exact game app name or its App Info screen to build the correct, authorized connection for your own game.",
-                            color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                    }
-                }
-
                 Text("GAMING ASSISTANT • ANDROID", color = Color.Gray, fontSize = 10.sp,
                     modifier = Modifier.align(Alignment.CenterHorizontally))
             }
@@ -156,21 +202,5 @@ private fun StatusLine(label: String, value: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
         Text(value, color = color, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun StageRow(number: String, title: String, complete: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(color = if (complete) Color(0xFF174657) else Color(0xFF263149),
-            shape = RoundedCornerShape(8.dp)) {
-            Text(number, color = if (complete) Cyan else Muted,
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp), fontSize = 10.sp,
-                fontWeight = FontWeight.Bold)
-        }
-        Text(title, color = if (complete) Color.White else Muted, fontSize = 12.sp,
-            modifier = Modifier.weight(1f))
-        Text(if (complete) "DONE" else "NEXT", color = if (complete) Cyan else Color.Gray,
-            fontSize = 9.sp, fontWeight = FontWeight.Bold)
     }
 }
