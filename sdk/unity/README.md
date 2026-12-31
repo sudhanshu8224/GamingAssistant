@@ -1,46 +1,47 @@
 # GamingAssistant Unity SDK
 
-This folder contains the first engine adapter for GamingAssistant. It is designed to be reused by all of your current Unity Battle Royale games.
+The Unity bridge supports authenticated telemetry and signed high-level AI intents over Android loopback UDP.
 
-## Add it to a Unity game
+## Setup
 
 1. Copy `Runtime/GamingAssistantBridge.cs` into your Unity project's `Assets/Plugins/GamingAssistant/` folder.
-2. Create a GameObject named `GamingAssistantBridge` and attach the component.
-3. Set a unique Game ID for each game (for example, `br-game-one`, `br-game-two`, `br-game-three`).
-4. Create a game-specific subclass or modify `BuildState()` to read real player, match, inventory, enemy and safe-zone data from your own game systems.
-5. Test only on a device where GamingAssistant's companion receiver is installed and paired.
+2. Add the component to a persistent GameObject.
+3. Set a unique Game ID and display name for this game.
+4. Set a random pairing secret of at least 24 characters in the Unity component's Inspector.
+5. Open GamingAssistant on the same Android device, paste the exact same secret into **Pairing secret**, and tap **PAIR WITH MY GAME SDK**.
+6. Override `BuildState()` (or adapt the class) to publish real values from your own game systems. Do not leave the default placeholder state for live use.
+7. Subscribe to `CommandReceived` in a game-specific adapter. Parse the JSON intent, validate it against current match/player state, then call only your game's allowlisted player-controller methods.
 
-## Important current limitation
+## Authenticated protocol
 
-This SDK source defines the initial telemetry contract and sends JSON packets to UDP loopback port 47831. The Android app receiver, authenticated pairing, command transport and AI decision engine still need to be implemented and tested before live AI play works. Adding this Unity file alone does not make the AI control a game.
+- Telemetry: Unity → Android, UDP loopback port 47831, type `game_state`.
+- Commands: Android → Unity, UDP loopback port 47832, type `ai_command`.
+- Both packet types use HMAC-SHA256 over `timestamp|nonce|type|payload`.
+- Packets older than 10 seconds and replayed nonces are rejected.
+- Pairing secret must be at least 24 characters. Use a unique random secret per game/device pairing; do not commit it to source control or share it publicly.
+- Android pairing is currently in-memory and must be entered again after the app process restarts.
 
-## AI/manual control safety
+## Baseline AI intent policy
 
-- Manual mode must be the default.
-- The game must validate every command against its own state and permissions.
-- A STOP/manual takeover must immediately disable command execution.
-- Never expose arbitrary code execution or unrestricted network commands to the game.
-- Keep AI actions within the game's own authorized player controller API.
+The Android baseline policy currently emits high-level intents:
+- Critical health (≤30%): `seek_cover_and_heal`
+- Safe-zone pressure: `move_to_safe_zone`
+- Visible enemy with ammo available: `engage_visible_target`
+- Otherwise: `seek_cover`
 
-## Example state payload
+These are **not universal controller commands**. Each game's adapter must safely map or reject each intent. The adapter must keep manual mode as default, enforce cooldowns and bounds, reject commands when not in a match, and provide an immediate manual/STOP override. Do not let a command directly execute arbitrary code.
 
-```json
-{
-  "protocolVersion": 1,
-  "type": "game_state",
-  "payload": {
-    "gameId": "br-game-one",
-    "displayName": "Battle Royale One",
-    "sessionId": "session-guid",
-    "mode": "manual",
-    "health": 100,
-    "maxHealth": 100,
-    "x": 0,
-    "y": 0,
-    "z": 0,
-    "alivePlayers": 42,
-    "inMatch": true,
-    "safeZoneStatus": "shrinking"
-  }
-}
+## Current test boundary
+
+The Android app can authenticate signed telemetry and send signed intents. The SDK can authenticate and surface those intents to the Unity main thread through `CommandReceived`. The SDK does not know your proprietary movement, aiming, inventory, healing, or navigation APIs. Until your game-specific adapter implements and tests those mappings, AI mode is a protocol/decision-engine test—not autonomous gameplay.
+
+## Example adapter hook
+
+```csharp
+bridge.CommandReceived += json => {
+    // Deserialize a strict command DTO.
+    // Validate action, match state, cooldown and player permissions.
+    // Map only allowlisted intents to your own game controller.
+    // Reject everything else. Manual takeover must stop all AI actions.
+};
 ```
