@@ -43,6 +43,8 @@ fun GamingAssistantApp(activity: ComponentActivity) {
     var gamePackage by remember { mutableStateOf("") }
     var gameMessage by remember { mutableStateOf("Enter your own game's Android package name.") }
     var captureActive by remember { mutableStateOf(ScreenCaptureService.isCapturing) }
+    var recognizedText by remember { mutableStateOf(ScreenCaptureService.latestRecognizedText) }
+    var analysisStatus by remember { mutableStateOf(ScreenCaptureService.analysisStatus) }
     var baseDelay by remember { mutableFloatStateOf(500f) }
     var randomRange by remember { mutableFloatStateOf(100f) }
     var running by remember { mutableStateOf(false) }
@@ -60,6 +62,8 @@ fun GamingAssistantApp(activity: ComponentActivity) {
     LaunchedEffect(Unit) {
         while (true) {
             captureActive = ScreenCaptureService.isCapturing
+            recognizedText = ScreenCaptureService.latestRecognizedText
+            analysisStatus = ScreenCaptureService.analysisStatus
             delay(700)
         }
     }
@@ -157,11 +161,24 @@ fun GamingAssistantApp(activity: ComponentActivity) {
                         Text("AI DEVELOPMENT STATUS", color = Color.White, fontWeight = FontWeight.Bold)
                         StatusLine("Screen capture service", if (captureActive) "RUNNING" else "READY",
                             if (captureActive) Cyan else Muted)
-                        StatusLine("AI vision model", "NOT CONNECTED", Color(0xFFFFC66D))
+                        StatusLine("On-device OCR vision", if (captureActive) "ACTIVE" else "READY", if (captureActive) Cyan else Muted)
                         StatusLine("Game state API", "NOT PROVIDED", Color(0xFFFFC66D))
                         StatusLine("Authorized game controls", "NOT CONFIGURED", Muted)
                         Text("Screen capture is only the input layer. An AI model and a game-specific interface are still needed to understand or control gameplay.",
                             color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    }
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("ON-DEVICE AI VISION • OCR", color = Cyan, fontWeight = FontWeight.Bold)
+                        Text(analysisStatus, color = Muted, fontSize = 12.sp)
+                        Text("Latest recognized screen text", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Surface(color = Color(0xFF0B1221), shape = RoundedCornerShape(12.dp)) {
+                            Text(recognizedText, color = Color(0xFFD8E3F4), fontSize = 12.sp,
+                                lineHeight = 18.sp, modifier = Modifier.fillMaxWidth().padding(12.dp))
+                        }
+                        Text("This recognizes visible text only; it does not identify enemies or make gameplay decisions.",
+                            color = Color(0xFFFFD58A), fontSize = 11.sp, lineHeight = 16.sp)
                     }
                 }
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
