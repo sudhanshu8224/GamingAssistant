@@ -48,7 +48,8 @@ fun GamingAssistantApp(activity: ComponentActivity) {
     var selectedGames by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     var gameMessage by remember { mutableStateOf("Enter your own game's Android package name.") }
     var gameTelemetry by remember { mutableStateOf(LocalGameBridgeService.latestGameState) }
-    var pairingKey by remember { mutableStateOf("") }\n    var aiMode by remember { mutableStateOf(false) }
+    var pairingKey by remember { mutableStateOf("") }
+    var aiMode by remember { mutableStateOf(false) }
     var bridgeStatus by remember { mutableStateOf(LocalGameBridgeService.receiverStatus) }
     var captureActive by remember { mutableStateOf(ScreenCaptureService.isCapturing) }
     var recognizedText by remember { mutableStateOf(ScreenCaptureService.latestRecognizedText) }
