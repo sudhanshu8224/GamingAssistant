@@ -47,7 +47,7 @@ fun GamingAssistantApp(activity: ComponentActivity) {
     var installedGames by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     var selectedGames by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     var gameMessage by remember { mutableStateOf("Enter your own game's Android package name.") }
-    var gameTelemetry by remember { mutableStateOf(LocalGameBridgeService.latestGameState) }
+    var gameTelemetry by remember { mutableStateOf(LocalGameBridgeService.latestGameState) }\n    var pairingKey by remember { mutableStateOf("") }\n    var aiMode by remember { mutableStateOf(false) }
     var bridgeStatus by remember { mutableStateOf(LocalGameBridgeService.receiverStatus) }
     var captureActive by remember { mutableStateOf(ScreenCaptureService.isCapturing) }
     var recognizedText by remember { mutableStateOf(ScreenCaptureService.latestRecognizedText) }
@@ -220,17 +220,53 @@ fun GamingAssistantApp(activity: ComponentActivity) {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("AI PLAYER CONTROL", color = Color.White, fontWeight = FontWeight.Bold)
-                        StatusLine("Game SDK bridge", bridgeStatus, if (bridgeStatus == "Receiving game telemetry") Cyan else Color(0xFFFFC66D))
+                        StatusLine("Authenticated bridge", bridgeStatus, if (bridgeStatus.contains("Authenticated")) Cyan else Color(0xFFFFC66D))
+                        OutlinedTextField(
+                            value = pairingKey,
+                            onValueChange = { pairingKey = it },
+                            label = { Text("Pairing secret (24+ characters)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                                focusedBorderColor = Cyan, unfocusedBorderColor = Muted,
+                                focusedLabelColor = Cyan, unfocusedLabelColor = Muted
+                            )
+                        )
+                        Button(onClick = {
+                            if (pairingKey.trim().length < 24) {
+                                bridgeStatus = "Pairing key must be at least 24 characters"
+                            } else {
+                                LocalGameBridgeService.instance?.pair(pairingKey.trim())
+                                bridgeStatus = LocalGameBridgeService.receiverStatus
+                            }
+                        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Purple)) {
+                            Text("PAIR WITH MY GAME SDK", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
                         Surface(color = Color(0xFF0B1221), shape = RoundedCornerShape(12.dp)) {
                             Text(gameTelemetry, color = Color(0xFFD8E3F4), fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.fillMaxWidth().padding(12.dp))
                         }
-                        Button(onClick = { gameMessage = "Manual mode selected. AI command execution is disabled." }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)) {
-                            Text("MANUAL PLAY - YOU CONTROL THE GAME", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Button(onClick = {
+                            aiMode = false
+                            LocalGameBridgeService.instance?.setAiEnabled(false)
+                            gameMessage = "MANUAL mode active. AI command sending stopped."
+                        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)) {
+                            Text("MANUAL PLAY / EMERGENCY STOP", fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         }
-                        Button(onClick = { gameMessage = "AI Play is not ready: authenticated game commands and a tested AI policy are still being built." }, modifier = Modifier.fillMaxWidth(), enabled = false, colors = ButtonDefaults.buttonColors(disabledContainerColor = Color(0xFF3A315B))) {
-                            Text("AI PLAY - COMING AFTER SDK COMMAND TESTS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Button(onClick = {
+                            if (pairingKey.trim().length < 24 || LocalGameBridgeService.lastPacketAt == 0L) {
+                                gameMessage = "Pair the game SDK and wait for authenticated telemetry before AI mode."
+                            } else {
+                                aiMode = true
+                                LocalGameBridgeService.instance?.setAiEnabled(true)
+                                gameMessage = "AI policy active: sending signed high-level intents. Game adapter must validate and map each intent."
+                            }
+                        }, modifier = Modifier.fillMaxWidth(),
+                            enabled = !aiMode && pairingKey.trim().length >= 24 && System.currentTimeMillis() - LocalGameBridgeService.lastPacketAt <= 3000L,
+                            colors = ButtonDefaults.buttonColors(containerColor = Purple)) {
+                            Text("ENABLE AI DECISION ENGINE", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         }
-                        Text("The receiver currently reads game telemetry only. It does not send gameplay controls. Manual play remains the default.", color = Color(0xFFFFD58A), fontSize = 11.sp, lineHeight = 16.sp)
+                        Text("Baseline policy: low health → seek cover/heal; zone pressure → move to safe zone; visible enemy → engage; otherwise seek cover. Commands are HMAC-signed. Your Unity game adapter must implement safe, game-specific action handling; this app alone cannot move or aim in an unintegrated game.", color = Color(0xFFFFD58A), fontSize = 11.sp, lineHeight = 16.sp)
                     }
                 }
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
