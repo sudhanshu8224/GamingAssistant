@@ -72,7 +72,7 @@ fun GamingAssistantApp(activity: ComponentActivity) {
             recognizedText = ScreenCaptureService.latestRecognizedText
             analysisStatus = ScreenCaptureService.analysisStatus
             gameTelemetry = LocalGameBridgeService.latestGameState
-            bridgeStatus = if (System.currentTimeMillis() - LocalGameBridgeService.lastPacketAt <= 3000L) "Receiving game telemetry" else "Waiting for game SDK telemetry"
+            bridgeStatus = if (System.currentTimeMillis() - LocalGameBridgeService.lastPacketAt <= 3000L) "Authenticated game telemetry connected" else "Waiting for paired game SDK telemetry"
             delay(700)
         }
     }
